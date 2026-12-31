@@ -264,6 +264,18 @@ export function buildMenuSections({ prefix = config.prefix || '.', isOwner = fal
   })).filter(s => s.rows.length)
 }
 
+// Tombol Contact Owner untuk SEMUA respon teks bot. Diklik -> terkirim
+// ".owner" -> handler membalas kartu kontak owner.
+export const OWNER_NUMBER = OWNER_WA
+export function contactButton(text, extra = {}) {
+  return {
+    text,
+    footer: 'Cench Bot • Powered by Centralvex',
+    nativeFlow: [{ text: '📞 Contact Owner', id: '.owner' }],
+    ...extra
+  }
+}
+
 export async function sendListMenu(sock, m, pushname = 'User', options = {}) {
   const jid = m?.chat || m?.key?.remoteJid
   if (!jid) return null
@@ -271,19 +283,14 @@ export async function sendListMenu(sock, m, pushname = 'User', options = {}) {
   const mentions = senderJid ? [senderJid] : []
   const info = getMenuText({ pushname, mentionTag: digitsOf(senderJid), showCategories: false, ...options })
   const sections = buildMenuSections({ isOwner: options.isOwner, menuData: options.menuData })
-  // Banner dulu (kalau ada), lalu pesan list-nya — tampilannya kayak contoh:
-  // gambar + info bot + tombol List Menu.
-  let text = info + '\n\n👇 Ketuk *List Menu* di bawah buat pilih perintah. Sekali pilih, perintahnya langsung jalan.'
-  if (fs.existsSync(BANNER)) {
-    try {
-      await sock.sendMessage(jid, { image: fs.readFileSync(BANNER), caption: info, mentions }, { quoted: m })
-      text = '👇 Ketuk *List Menu* di bawah buat pilih perintah. Sekali pilih, perintahnya langsung jalan.'
-    } catch (err) {
-      console.error('[MENU LIST BANNER ERROR]', err?.message || err)
-    }
-  }
+  const caption = info + '\n\n👇 Ketuk *List Menu* di bawah buat pilih perintah. Sekali pilih, perintahnya langsung jalan.'
+  // SATU pesan saja: banner + caption info + tombol List Menu menyatu,
+  // kayak contoh XemoBot. Tanpa banner, teks info + tombol yang sama.
+  const content = fs.existsSync(BANNER)
+    ? { image: fs.readFileSync(BANNER), caption }
+    : { text: caption }
   return sock.sendMessage(jid, {
-    text,
+    ...content,
     footer: 'Cench Bot • Powered by Centralvex',
     title: 'List Menu',
     buttonText: 'List Menu',
