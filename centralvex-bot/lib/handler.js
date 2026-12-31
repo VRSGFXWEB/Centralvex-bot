@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 import { downloadMediaMessage, downloadContentFromMessage } from './baileys-adapter.js'
 import pino from 'pino'
 import config from '../config.js'
-import { sendMenu, sendListMenu, BANNER, BANNER_VIDEO, channelContext, channelCardMode } from './menu.js'
+import { sendMenu, sendListMenu, contactButton, OWNER_NUMBER, BANNER, BANNER_VIDEO, channelContext, channelCardMode } from './menu.js'
 import { runGroupCommand } from './groupevents.js'
 import { runC1 } from './privacy.js'
 import { createJadibot, isMessageForwardingEnabled, setMessageForwardingEnabled } from './jadibot.js'
@@ -72,7 +72,7 @@ function customGroups() {
 
 const OWNER_CMDS = new Set(['menuowner', 'setbanner', 'setmenu', 'allmenu', 'antidelete', 'antiedit', 'rvo', 'addprem', 'undprem', 'listprem', 'self', 'stcmode', 'update', 'restart', 'logs', 'tagall', 'hidetag', 'listgc', 'replystc', 'save', 'testfunc', 'listfunc', 'delfunc', 'teruskanpesan', 'addmenu', 'c1', 'channelcard', 'htmladd', 'htmldel'])
 const PREM_CMDS = new Set(['hd', 'stcaudio', 'download', 'brat', 'bratvid', 'stc', 'mp3', 'qc', 'play', 'playvid', 'pinterest', 'getcode'])
-const PUBLIC_CMDS = new Set(['downloader', 'adminmenu', 'kick', 'setwelcome', 'setgoodbye', 'autoaddprem', 'autoadd', 'menumedia', 'menugame', 'menugroup', 'menu', 'game', 'slot', 'suit', 'leaderboard', 'react', 'cekidgc', 'cekidch', 'runtime', 'owner', 'jadibot', 'bot', 'adminbadge', 'admintag', 'badge', 'adminbagde', 'html', 'menuhtml', 'gtabangkrut', 'ganteng', 'cantik', 'jodoh', 'tts', 'say', 'tictactoe', ...(config.publicCmds || [])])
+const PUBLIC_CMDS = new Set(['downloader', 'adminmenu', 'kick', 'setwelcome', 'setgoodbye', 'autoaddprem', 'autoadd', 'menumedia', 'menugame', 'menugroup', 'menu', 'game', 'slot', 'suit', 'leaderboard', 'react', 'cekidgc', 'cekidch', 'runtime', 'owner', 'jadibot', 'bot', 'owner', 'adminbadge', 'admintag', 'badge', 'adminbagde', 'html', 'menuhtml', 'gtabangkrut', 'ganteng', 'cantik', 'jodoh', 'tts', 'say', 'tictactoe', ...(config.publicCmds || [])])
 
 const getText = (msg) => {
   const direct = msg?.conversation || msg?.extendedTextMessage?.text ||
@@ -420,11 +420,32 @@ export async function handle(sock, m, options = {}) {
   if (cmd !== 'bot' && Date.now() - (cool.get(ck) || 0) < 2500) return   // anti spam (.bot punya rate limit sendiri)
   cool.set(ck, Date.now())
 
-  const reply = (t) => sock.sendMessage(m.chat, { text: t }, { quoted: m })
-  // respon menu selalu pakai kartu saluran (link biru Centralvex • Md + tombol Lihat saluran)
-  const replyMenu = async (t) => sock.sendMessage(m.chat, { text: t, contextInfo: await channelContext(sock) }, { quoted: m })
+  // semua respon teks bot ada tombol Contact Owner-nya
+  const reply = async (t) => {
+    try {
+      return await sock.sendMessage(m.chat, contactButton(t), { quoted: m })
+    } catch {
+      return sock.sendMessage(m.chat, { text: t }, { quoted: m })
+    }
+  }
+  // respon menu: tombol Contact Owner + kartu saluran (kalau diaktifkan)
+  const replyMenu = async (t) => {
+    const contextInfo = await channelContext(sock)
+    try {
+      return await sock.sendMessage(m.chat, contactButton(t, contextInfo ? { contextInfo } : {}), { quoted: m })
+    } catch {
+      return sock.sendMessage(m.chat, { text: t, ...(contextInfo ? { contextInfo } : {}) }, { quoted: m })
+    }
+  }
   const react = (e) => sock.sendMessage(m.chat, { react: { text: e, key: m.key } })
 
+  if (cmd === 'owner') {
+    const vcard = 'BEGIN:VCARD\nVERSION:3.0\nFN:Centralvex Owner\nTEL;type=CELL;type=VOICE;waid=' + OWNER_NUMBER + ':+' + OWNER_NUMBER + '\nEND:VCARD'
+    await sock.sendMessage(m.chat, {
+      contacts: { displayName: 'Centralvex Owner', contacts: [{ vcard }] }
+    }, { quoted: m }).catch(() => {})
+    return reply(`👑 *Owner Cench Bot: Centralvex*\n📞 wa.me/${OWNER_NUMBER}\nMau premium / akses .bot / tanya-tanya, langsung chat Bos ya kak.`)
+  }
   if (cmd === 'bot') {
     const cinfo = ctxOf(m)
     return handleBotCommand({
